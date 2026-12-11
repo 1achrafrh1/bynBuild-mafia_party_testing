@@ -225,6 +225,7 @@ Future<Map<String,dynamic>> post(String url,Map<String,dynamic> body) async {
 
 class HostPage extends StatefulWidget {const HostPage({super.key});@override State<HostPage> createState()=>_HostPageState();}
 class _HostPageState extends State<HostPage>{
+  final ScrollController _hostScroll = ScrollController();
   final g=GameServer(); String? ip; String error=''; Timer? timer; Map<String,dynamic> state={}; bool starting=false;
   int mafia=1,doctor=1,detective=1;
   @override void initState(){super.initState();_start();}
@@ -233,11 +234,15 @@ class _HostPageState extends State<HostPage>{
   void _startPolling(){timer?.cancel();timer=Timer.periodic(const Duration(seconds:2),(_)=>_fetchState());}
   Future<void> _startGame({bool testMode=false}) async {setState(()=>starting=true);try{final r=await post('http://$ip:8765/host/start',{'key':g.hostToken,'mafia':mafia,'doctor':doctor,'detective':detective,'testMode':testMode});if(!r['ok'])setState(()=>error=r['error']);}catch(e){setState(()=>error='خطأ في بدء اللعبة: $e');}finally{if(mounted)setState(()=>starting=false);}}
   Future<void> _phase(String cmd) async {try{final r=await post('http://$ip:8765/host/phase',{'key':g.hostToken,'command':cmd});if(!r['ok'])setState(()=>error=r['error']);}catch(e){setState(()=>error='تعذر تنفيذ الأمر: $e');}}
-  @override void dispose(){timer?.cancel();g.dispose();super.dispose();}
+  void _scrollToBottom(){
+    if(!_hostScroll.hasClients)return;
+    _hostScroll.animateTo(_hostScroll.position.maxScrollExtent,duration:const Duration(milliseconds:550),curve:Curves.easeInOut);
+  }
+  @override void dispose(){timer?.cancel();_hostScroll.dispose();g.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final ps=(state['players'] as List? ?? []).cast<Map>();
     final phase=(state['phase']??'lobby').toString();
-    return Scaffold(appBar:AppBar(title:const Text('غرفة المسير'),actions:[IconButton(onPressed:()=>setState(()=>error=''),icon:const Icon(Icons.refresh))]),body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:[
+    return Scaffold(appBar:AppBar(title:const Text('غرفة المسير'),actions:[IconButton(onPressed:()=>setState(()=>error=''),icon:const Icon(Icons.refresh))]),floatingActionButton:FloatingActionButton.extended(onPressed:_scrollToBottom,backgroundColor:gold,foregroundColor:bg,icon:const Icon(Icons.keyboard_double_arrow_down),label:const Text('للأسفل')),body:SafeArea(child:ListView(controller:_hostScroll,padding:const EdgeInsets.all(16),children:[
       card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('لوحة التحكم',style:TextStyle(color:gold,fontWeight:FontWeight.bold)),const SizedBox(height:8),Text('الحالة: ${_phaseName(phase)}'),Text('اللاعبون: ${ps.length}/6'),if(ip!=null)Text('عنوان الاتصال: $ip:8765',style:const TextStyle(color:muted,fontSize:12))])),
       const SizedBox(height:14),
       if(phase=='lobby') ...[
